@@ -56,6 +56,7 @@ export const cvSchema = z.object({
   jobs: z.array(jobSchema).max(40).default([]),
   education: z.array(educationSchema).max(30).default([]),
   languages: z.array(languageSchema).max(20).default([]),
+  dismissed: z.array(z.string().max(300)).max(200).default([]), // ids of suggestions the person chose to ignore
 });
 
 export const applicationSchema = z.object({

@@ -73,3 +73,35 @@ test("unreadable stored data is kept until the person decides", async ({ page })
   await page.getByRole("button", { name: "Neu beginnen" }).click();
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
+
+test("a CV template is chosen from previews and keeps the text", async ({ page }) => {
+  await withDemo(page);
+  await page.goto("/#/cv");
+  const preview = page.getByRole("region", { name: "Vorschau Lebenslauf" });
+  for (const name of ["Schweiz modern, zwei Spalten", "Eine Spalte für Online-Portale", "Führungsprofil", "International (UK/US)", "Neuorientierung", "Berufseinstieg, eine Seite"]) {
+    await page.getByRole("radio", { name }).check();
+    await expect(preview).toContainText("Anna MUSTER");
+    await expect(preview).toContainText("Senkte die Fluktuation");
+    expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => `${name}: ${v.id} ${v.nodes[0]?.html}`)).toEqual([]);
+  }
+  await page.reload();
+  await expect(page.getByRole("radio", { name: "Berufseinstieg, eine Seite" })).toBeChecked();
+});
+
+test("a suggestion leads to its sentence and goes away when fixed or dismissed", async ({ page }) => {
+  await withDemo(page);
+  await page.goto("/#/cv");
+  const preview = page.getByRole("region", { name: "Vorschau Lebenslauf" });
+  const duty = "Verantwortlich für die Lohnadministration";
+  await expect(preview.locator("mark", { hasText: duty })).toBeVisible();
+  await page.locator(".checks summary").click();
+  await page.getByRole("button", { name: `Zur Stelle: ${duty}` }).click();
+  const field = page.locator("#cv-j2-bullets");
+  await expect(field).toBeFocused();
+  await field.fill("Rechnete monatlich 180 Löhne ab\nFührte Bewerbungsgespräche mit Lernenden");
+  await expect(preview.locator("mark")).toHaveCount(0);
+  await page.getByRole("button", { name: /^Passt so: Vor dieser Stelle/ }).click();
+  await expect(page.getByText("Keine offenen Hinweise")).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("Keine offenen Hinweise")).toBeVisible();
+});

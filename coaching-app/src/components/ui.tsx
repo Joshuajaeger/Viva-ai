@@ -1,27 +1,31 @@
 import { useId, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from "react";
 
-export function Field({ label, hint, value, onChange, ...rest }: {
-  label: string; hint?: string; value: string; onChange: (v: string) => void;
+export function Field({ label, hint, notes, id: fixedId, value, onChange, ...rest }: {
+  label: string; hint?: string; notes?: ReactNode; value: string; onChange: (v: string) => void;
 } & Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange">) {
-  const id = useId();
+  const autoId = useId();
+  const id = fixedId ?? autoId;
   return (
     <div className="field">
       <label htmlFor={id}>{label}</label>
-      <input id={id} value={value} maxLength={200} aria-describedby={hint ? `${id}-h` : undefined} onChange={(e) => onChange(e.target.value)} {...rest} />
+      <input id={id} value={value} maxLength={200} aria-describedby={[hint && `${id}-h`, notes && `${id}-n`].filter(Boolean).join(" ") || undefined} onChange={(e) => onChange(e.target.value)} {...rest} />
       {hint && <small id={`${id}-h`}>{hint}</small>}
+      {notes && <div id={`${id}-n`}>{notes}</div>}
     </div>
   );
 }
 
-export function Area({ label, hint, value, onChange, ...rest }: {
-  label: string; hint?: string; value: string; onChange: (v: string) => void;
+export function Area({ label, hint, notes, id: fixedId, value, onChange, ...rest }: {
+  label: string; hint?: string; notes?: ReactNode; value: string; onChange: (v: string) => void;
 } & Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, "value" | "onChange">) {
-  const id = useId();
+  const autoId = useId();
+  const id = fixedId ?? autoId;
   return (
     <div className="field wide">
       <label htmlFor={id}>{label}</label>
-      <textarea id={id} value={value} rows={4} maxLength={5000} aria-describedby={hint ? `${id}-h` : undefined} onChange={(e) => onChange(e.target.value)} {...rest} />
+      <textarea id={id} value={value} rows={4} maxLength={5000} aria-describedby={[hint && `${id}-h`, notes && `${id}-n`].filter(Boolean).join(" ") || undefined} onChange={(e) => onChange(e.target.value)} {...rest} />
       {hint && <small id={`${id}-h`}>{hint}</small>}
+      {notes && <div id={`${id}-n`}>{notes}</div>}
     </div>
   );
 }

@@ -132,28 +132,92 @@ textarea { resize: vertical; }
 table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 0.9rem; }
 th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--sand); vertical-align: top; }
 
-.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; align-items: start; }
+.split { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 32px; align-items: start; }
 .editor > h2:first-child { margin-top: 0; }
-.sheet { background: #fff; border: 1px solid var(--sand); padding: 40px; font-size: 0.875rem; overflow-wrap: anywhere; position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; }
-.sheet-head { display: flex; justify-content: space-between; gap: 16px; border-bottom: 3px solid var(--navy); padding-bottom: 12px; }
-.sheet-head img { width: 110px; height: 135px; object-fit: cover; }
-.name { font: 2rem/1.1 var(--serif); }
-.headline { font-size: 1.05rem; font-weight: 600; }
-.contact { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 2px 16px; margin-top: 6px; }
-.sheet h3 { font-size: 1.15rem; margin: 18px 0 6px; }
-.sheet article { margin-bottom: 10px; break-inside: avoid; }
+.preview { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; scrollbar-gutter: stable; }
+.legend { font-size: 0.875rem; margin-bottom: 8px; }
+mark { background: var(--sun-light); color: inherit; box-shadow: 0 0 0 2px var(--sun-light); }
+
+.templates { border: 0; margin-bottom: 24px; min-width: 0; }
+.templates legend { font: 400 1.6rem var(--serif); margin-bottom: 12px; }
+.templates > div { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px; }
+.templates label { position: relative; display: flex; flex-direction: column; gap: 2px; font-weight: 400; line-height: 1.35; }
+.templates input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; z-index: 1; }
+.thumb { display: block; aspect-ratio: 1 / 1.3; overflow: hidden; background: #fff; border: 1px solid var(--sand); margin-bottom: 8px; }
+/* Chrome keeps list markers at a minimum size, which breaks the miniature. */
+.thumb ul { list-style: none; }
+.templates input:hover + .thumb { border-color: var(--navy); }
+.templates input:checked + .thumb { outline: 3px solid var(--navy); box-shadow: 0 9px 0 var(--sun); margin-bottom: 18px; }
+.templates input:focus-visible + .thumb { outline: 3px solid var(--navy); outline-offset: 4px; }
+
+.notes { list-style: none; padding: 0; margin-top: 4px; }
+.notes li { display: flex; flex-direction: column; align-items: flex-start; background: var(--sun-light); border-left: 4px solid var(--sun); padding: 10px 14px 0; margin-bottom: 6px; font-size: 0.925rem; }
+q { font-style: italic; quotes: "«" "»"; }
+html:lang(en) q { quotes: "“" "”"; }
+.checks li { margin-top: 6px; }
+.checks li .link { padding: 4px 0; min-height: 32px; }
+
+/* CV sheet: always A4 (794 px) with the print margin as padding, scaled on screen. */
+.sheet { width: 794px; min-height: 1123px; padding: 53px; background: #fff; color: var(--navy); font-size: 13.3px; line-height: 1.5; overflow-wrap: break-word; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+.paper { width: 794px; }
+.preview .paper { outline: 1px solid var(--sand); outline-offset: -1px; }
+.sheet-head { display: flex; justify-content: space-between; gap: 24px; margin-bottom: 20px; }
+.sheet img { width: 110px; height: 135px; object-fit: cover; flex: none; }
+.name { font: 34px/1.1 var(--serif); }
+.headline { font-size: 16px; font-weight: 600; margin-top: 4px; }
+.contact { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 2px 18px; margin-top: 8px; }
+.sheet h3 { font-size: 18px; margin: 0 0 6px; break-after: avoid; }
+.sheet section { margin-bottom: 18px; }
+.sheet article { margin-bottom: 12px; break-inside: avoid; }
 .between { display: flex; justify-content: space-between; gap: 12px; }
-.two { display: grid; grid-template-columns: 1fr 2fr; gap: 24px; }
-.two > div:first-child .between { flex-direction: column; gap: 0; }
-/* The portal template keeps plain system type so applicant software reads it cleanly. */
-.t-ats_single_column_tech_finance, .t-ats_single_column_tech_finance :is(h3, .name) { font-family: Arial, sans-serif; }
+.between span { white-space: nowrap; }
+
+/* Swiss modern: tinted side column with photo and contact. */
+.t-ch_modern_two_column { display: grid; grid-template: "side head" auto "side body" 1fr / 214px 1fr; column-gap: 32px; }
+.t-ch_modern_two_column .sheet-head { grid-area: head; display: block; border-bottom: 3px solid var(--navy); padding-bottom: 14px; }
+.t-ch_modern_two_column aside { grid-area: side; background: #f3efe4; padding: 20px; }
+.t-ch_modern_two_column .body { grid-area: body; }
+.t-ch_modern_two_column aside img { width: 100%; height: 200px; margin-bottom: 14px; }
+.t-ch_modern_two_column .contact { flex-direction: column; margin: 0 0 20px; overflow-wrap: anywhere; }
+.t-ch_modern_two_column aside h3 { font-size: 16px; }
+.t-ch_modern_two_column aside .between { flex-direction: column; gap: 0; }
+
+/* Portals: plain system type, black, no decoration, so applicant software reads it cleanly. */
+.t-ats_single_column_tech_finance { font-family: Arial, sans-serif; color: #000; }
+.t-ats_single_column_tech_finance .name { font: 700 26px/1.2 Arial, sans-serif; }
+.t-ats_single_column_tech_finance h3 { font: 700 14px Arial, sans-serif; border-bottom: 1px solid #000; padding-bottom: 3px; }
+
+/* Executive: dark header band, competencies as a grid. */
+.t-executive_impact_brief .sheet-head { background: var(--navy); color: var(--paper); padding: 28px 30px; }
+.t-executive_impact_brief .headline { color: var(--sun); }
+.t-executive_impact_brief h3 { font-size: 20px; }
+.t-executive_impact_brief .s-competencies ul { list-style: none; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px; }
+.t-executive_impact_brief .s-competencies li { border-top: 1px solid var(--stone); padding: 6px 0; font-weight: 600; }
+
+/* International: centred, typographic, hairlines only. */
+.t-international_global_clean .sheet-head { justify-content: center; text-align: center; }
+.t-international_global_clean .contact { justify-content: center; }
+.t-international_global_clean h3 { text-align: center; border-top: 1px solid var(--navy); padding-top: 10px; }
+
+/* Career change: headings beside the text, transferable skills highlighted. */
+.t-career_pivot_hybrid .sheet-head { border-left: 10px solid var(--sun); padding-left: 20px; }
+.t-career_pivot_hybrid section { display: grid; grid-template-columns: 150px 1fr; gap: 24px; }
+.t-career_pivot_hybrid h3 { font-size: 16px; }
+.t-career_pivot_hybrid .s-competencies { background: var(--sun-light); padding: 14px 0 14px 14px; }
+.t-career_pivot_hybrid .s-competencies h3 { width: 136px; }
+
+/* Early career: bold sans, blue header. */
+.t-early_career_one_pager .sheet-head { background: var(--sky-light); padding: 24px 26px; }
+.t-early_career_one_pager .name { font: 700 30px/1.1 var(--sans); }
+.t-early_career_one_pager h3 { font: 700 15px var(--sans); border-left: 5px solid var(--sky); padding-left: 10px; }
 .print-only { display: none; }
 .to-preview { display: none; }
 
 @media (max-width: 900px) {
   .split, .step { grid-template-columns: minmax(0, 1fr); }
   .to-preview { display: inline-block; }
-  .sheet { position: static; max-height: none; padding: 20px; }
+  .preview { position: static; max-height: none; scrollbar-gutter: auto; }
+  .templates > div { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .tasks { padding: 8px 0 0; }
   .efforts { grid-template-columns: minmax(0, 1fr); }
   .bar nav { order: 3; width: 100%; margin: 0; flex-wrap: wrap; }
@@ -169,6 +233,7 @@ th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--sand); v
   .wave .dot { position: static; flex: none; margin-left: -16px; }
   .wave .label { position: static; width: auto; text-align: left; }
   .next { padding: 22px; }
+  .templates > div { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media print {
@@ -178,6 +243,9 @@ th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--sand); v
   .shell, .rail { padding: 0; }
   main { padding: 0; max-width: none; }
   .split { display: block; }
-  .sheet { border: 0; padding: 0; position: static; max-height: none; overflow: visible; font-size: 10pt; }
+  .preview { position: static; max-height: none; overflow: visible; }
+  .paper { zoom: 1 !important; width: auto; outline: 0 !important; }
+  .sheet { width: auto; min-height: 0; padding: 0; }
+  .sheet mark { background: none; box-shadow: none; }
   .print-only { display: block; }
 }
