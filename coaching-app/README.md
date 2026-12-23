@@ -37,4 +37,5 @@ There is no server, account or tracking. Everything is kept in the browser's `lo
 
 - `src/schema.ts`: stored data, validated on load and import. Bump `version` and migrate when it changes incompatibly.
 - `src/domain/`: CV checks, journey progress, RAV record, salary. Pure functions with unit tests.
+- `src/components/Sheet.tsx`: the CV page, laid out at A4 size and scaled for the preview and the template thumbnails. To add a template: `templateIds` in `schema.ts`, an entry in `domain/cv.ts`, a `.t-<id>` block in `styles.css`.
 - `src/views/`: one file per screen. The three home layouts are in `Home.tsx`.

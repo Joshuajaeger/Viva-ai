@@ -1,7 +1,8 @@
-import { useState, type ReactNode } from "react";
-import { checkCv, lines, templates, type Section } from "../domain/cv";
-import { formatDate, useL, type L } from "../i18n";
-import { cefr, templateIds, type Cv, type Job } from "../schema";
+import { useState } from "react";
+import { Paper, Sheet, TemplatePicker, markKey } from "../components/Sheet";
+import { checkCv, fieldId, templates, type Finding } from "../domain/cv";
+import { useL, type L } from "../i18n";
+import { cefr, type Cv } from "../schema";
 import { newId, update, useData } from "../store";
 import { Area, Field, Page, Select } from "../components/ui";
 import { readPhoto } from "../photo";
@@ -18,20 +19,44 @@ function removeItem(L: L, key: ListKey, id: string) {
     update((d) => ({ ...d, cv: { ...d.cv, [key]: d.cv[key].filter((x) => x.id !== id) } }));
 }
 
-function Editor({ cv }: { cv: Cv }) {
+const dismiss = (id: string) => update((d) => ({ ...d, cv: { ...d.cv, dismissed: [...d.cv.dismissed, id].slice(-200) } }));
+
+function openField(id: string) {
+  const el = document.getElementById(id);
+  el?.scrollIntoView({ block: "center" });
+  el?.focus({ preventScroll: true });
+}
+
+function Notes({ items }: { items: Finding[] }) {
   const L = useL();
+  return (
+    <ul className="notes">
+      {items.map((f) => (
+        <li key={f.id}>
+          {f.quote && <q>{f.quote}</q>}
+          <span>{L(f.de, f.en)}</span>
+          <button className="link" onClick={() => dismiss(f.id)} aria-label={`${L("Passt so", "Keep as is")}: ${f.quote ?? L(f.de, f.en)}`}>{L("Passt so", "Keep as is")}</button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Editor({ cv, findings }: { cv: Cv; findings: Finding[] }) {
+  const L = useL();
+  /** Stable id for the field plus the suggestions that belong to it. */
+  const at = (key: string, item?: string) => {
+    const id = fieldId(key, item);
+    const items = findings.filter((f) => f.field === id);
+    return { id, notes: items.length ? <Notes items={items} /> : undefined };
+  };
   const t = templates[cv.template];
   const [photoError, setPhotoError] = useState(false);
   const text = (key: "firstName" | "lastName" | "headline" | "email" | "phone" | "city" | "linkedin" | "permit" | "nationality", label: string, type = "text") => (
-    <Field label={label} type={type} value={cv[key]} onChange={(v) => set({ [key]: v })} />
+    <Field {...at(key)} label={label} type={type} value={cv[key]} onChange={(v) => set({ [key]: v })} />
   );
   return (
     <div className="editor no-print">
-      <h2>{L("Vorlage", "Template")}</h2>
-      <Select label={L("Vorlage wählen", "Choose a template")} value={cv.template} onChange={(template) => set({ template })}
-        options={templateIds.map((id) => [id, L(...templates[id].name)] as const)} />
-      <p className="mute">{L(...t.hint)}</p>
-
       <h2>{L("Kopf", "Header")}</h2>
       <div className="grid">
         {text("firstName", L("Vorname", "First name"))}
@@ -60,8 +85,8 @@ function Editor({ cv }: { cv: Cv }) {
       )}
 
       <h2>{L("Profil", "Profile")}</h2>
-      <Area label={L("Kurzprofil", "Profile summary")} value={cv.profile} hint={L("Drei bis vier Zeilen: Erfahrung, Stärke, Beleg.", "Three to four lines: experience, strength, proof.")} onChange={(profile) => set({ profile })} />
-      {t.sections.includes("competencies") && <Area label={L("Kernkompetenzen", "Core competencies")} value={cv.competencies} onChange={(competencies) => set({ competencies })} />}
+      <Area {...at("profile")} label={L("Kurzprofil", "Profile summary")} value={cv.profile} hint={L("Drei bis vier Zeilen: Erfahrung, Stärke, Beleg.", "Three to four lines: experience, strength, proof.")} onChange={(profile) => set({ profile })} />
+      {t.sections.includes("competencies") && <Area label={L("Kernkompetenzen", "Core competencies")} value={cv.competencies} hint={L("Eine pro Zeile.", "One per line.")} onChange={(competencies) => set({ competencies })} />}
 
       <h2>{L("Berufserfahrung", "Experience")}</h2>
       {cv.jobs.map((job) => (
@@ -70,10 +95,10 @@ function Editor({ cv }: { cv: Cv }) {
           <div className="grid">
             <Field label={L("Funktion", "Role")} value={job.title} onChange={(title) => patchItem("jobs", job.id, { title })} />
             <Field label={L("Firma und Ort", "Company and town")} value={job.company} onChange={(company) => patchItem("jobs", job.id, { company })} />
-            <Field label={L("Von", "From")} type="month" value={job.from} onChange={(from) => patchItem("jobs", job.id, { from })} />
+            <Field {...at("from", job.id)} label={L("Von", "From")} type="month" value={job.from} onChange={(from) => patchItem("jobs", job.id, { from })} />
             <Field label={L("Bis (leer = heute)", "To (empty = today)")} type="month" value={job.to} onChange={(to) => patchItem("jobs", job.id, { to })} />
             <Area label={L("Kontext in einer Zeile", "One line of context")} rows={1} value={job.context} onChange={(context) => patchItem("jobs", job.id, { context })} />
-            <Area label={L("Ergebnisse, eines pro Zeile", "Results, one per line")} value={job.bullets} onChange={(bullets) => patchItem("jobs", job.id, { bullets })} />
+            <Area {...at("bullets", job.id)} label={L("Ergebnisse, eines pro Zeile", "Results, one per line")} value={job.bullets} onChange={(bullets) => patchItem("jobs", job.id, { bullets })} />
           </div>
           <button className="link" onClick={() => removeItem(L, "jobs", job.id)}>{L("Stelle entfernen", "Remove role")}</button>
         </fieldset>
@@ -85,7 +110,7 @@ function Editor({ cv }: { cv: Cv }) {
         <fieldset key={e.id} className="item">
           <legend>{e.title || L("Neue Ausbildung", "New qualification")}</legend>
           <div className="grid">
-            <Field label={L("Abschluss", "Qualification")} value={e.title} onChange={(title) => patchItem("education", e.id, { title })} />
+            <Field {...at("title", e.id)} label={L("Abschluss", "Qualification")} value={e.title} onChange={(title) => patchItem("education", e.id, { title })} />
             <Field label={L("Schule", "Institution")} value={e.school} onChange={(school) => patchItem("education", e.id, { school })} />
             <Field label={L("Jahr", "Year")} value={e.year} onChange={(year) => patchItem("education", e.id, { year })} />
           </div>
@@ -103,64 +128,10 @@ function Editor({ cv }: { cv: Cv }) {
           <button className="link" onClick={() => removeItem(L, "languages", lang.id)}>{L("Entfernen", "Remove")}</button>
         </div>
       ))}
-      <button onClick={() => addItem("languages", { id: newId(), name: "", level: "B2" })}>{L("Sprache hinzufügen", "Add language")}</button>
+      <button id={fieldId("add-language")} onClick={() => addItem("languages", { id: newId(), name: "", level: "B2" })}>{L("Sprache hinzufügen", "Add language")}</button>
+      {at("add-language").notes}
       <Area label={L("Kenntnisse und Werkzeuge", "Skills and tools")} value={cv.skills} onChange={(skills) => set({ skills })} />
       <Area label={L("Engagement und Interessen", "Volunteering and interests")} value={cv.hobbies} onChange={(hobbies) => set({ hobbies })} />
-    </div>
-  );
-}
-
-const period = (L: L, j: Job) => (j.from ? `${formatDate(j.from)} – ${j.to ? formatDate(j.to) : L("heute", "today")}` : "");
-
-function Sheet({ cv }: { cv: Cv }) {
-  const L = useL();
-  const t = templates[cv.template];
-  const block = (title: string, body: ReactNode, show: unknown) => (show ? <section><h3>{title}</h3>{body}</section> : null);
-  const sections: Record<Section, ReactNode> = {
-    profile: block(L("Profil", "Profile"), <p className="pre">{cv.profile}</p>, cv.profile),
-    competencies: block(L("Kernkompetenzen", "Core competencies"), <p className="pre">{cv.competencies}</p>, cv.competencies),
-    experience: block(L("Berufserfahrung", "Experience"), cv.jobs.map((j) => (
-      <article key={j.id}>
-        <div className="between"><b>{j.title}</b><span>{period(L, j)}</span></div>
-        <div>{j.company}</div>
-        {j.context && <div className="mute">{j.context}</div>}
-        <ul>{lines(j.bullets).map((b, i) => <li key={i}>{b}</li>)}</ul>
-      </article>
-    )), cv.jobs.length),
-    education: block(L("Ausbildung", "Education"), cv.education.map((e) => (
-      <article key={e.id}><div className="between"><b>{e.title}</b><span>{e.year}</span></div><div>{e.school}</div></article>
-    )), cv.education.length),
-    skills: block(L("Sprachen und Kenntnisse", "Languages and skills"), (
-      <>
-        {cv.languages.map((l) => <div key={l.id}>{l.name}: {l.level === "native" ? L("Muttersprache", "native") : l.level}</div>)}
-        <p className="pre">{cv.skills}</p>
-      </>
-    ), cv.languages.length || cv.skills),
-    hobbies: block(L("Engagement und Interessen", "Volunteering and interests"), <p className="pre">{cv.hobbies}</p>, cv.hobbies),
-  };
-  const contact = [cv.city, cv.phone, cv.email, cv.linkedin, t.swissFields && cv.nationality, t.swissFields && cv.permit && `${L("Bewilligung", "Permit")} ${cv.permit}`].filter(Boolean);
-  const head = (
-    <header className="sheet-head">
-      <div>
-        <p className="name">{cv.firstName} {cv.lastName.toLocaleUpperCase("de-CH")}</p>
-        {cv.headline && <p className="headline">{cv.headline}</p>}
-        <ul className="contact">{contact.map((c, i) => <li key={i}>{c}</li>)}</ul>
-      </div>
-      {t.photo && cv.photo && <img src={cv.photo} alt={L("Bewerbungsfoto", "Application photo")} />}
-    </header>
-  );
-  const side: Section[] = ["skills", "education", "hobbies"];
-  return (
-    <div className={`sheet t-${cv.template}`} role="region" aria-label={L("Vorschau Lebenslauf", "CV preview")}>
-      {head}
-      {t.columns === 2 ? (
-        <div className="two">
-          <div>{t.sections.filter((s) => side.includes(s)).map((s) => <div key={s}>{sections[s]}</div>)}</div>
-          <div>{t.sections.filter((s) => !side.includes(s)).map((s) => <div key={s}>{sections[s]}</div>)}</div>
-        </div>
-      ) : (
-        t.sections.map((s) => <div key={s}>{sections[s]}</div>)
-      )}
     </div>
   );
 }
@@ -168,20 +139,34 @@ function Sheet({ cv }: { cv: Cv }) {
 export function CvView() {
   const L = useL();
   const cv = useData().cv;
-  const findings = checkCv(cv);
+  const findings = checkCv(cv).filter((f) => !cv.dismissed.includes(f.id));
+  const marks = new Set(findings.flatMap((f) => (f.field && f.quote ? [markKey(f.field, f.quote)] : [])));
   return (
-    <Page title={L("Lebenslauf", "CV")} intro={L("Links schreiben, rechts sehen. «Als PDF speichern» öffnet den Druckdialog.", "Write on the left, see it on the right. Save as PDF opens the print dialog.")}
+    <Page title={L("Lebenslauf", "CV")} intro={L("Vorlage wählen, schreiben, als PDF speichern. Ihr Text bleibt beim Wechsel der Vorlage erhalten.", "Choose a template, write, save as PDF. Your text stays when you switch templates.")}
       actions={<>
-        <button className="to-preview" onClick={() => document.querySelector(".sheet")?.scrollIntoView()}>{L("Zur Vorschau", "Go to preview")}</button>
+        <button className="to-preview" onClick={() => document.querySelector(".preview")?.scrollIntoView()}>{L("Zur Vorschau", "Go to preview")}</button>
         <button className="primary" onClick={() => window.print()}>{L("Als PDF speichern", "Save as PDF")}</button>
       </>}>
-      <details className="checks no-print" open={findings.length > 0 && findings.length <= 4}>
-        <summary>{findings.length ? L(`${findings.length} Hinweise zum Lebenslauf`, `${findings.length} suggestions for your CV`) : L("Keine offenen Hinweise", "No open suggestions")}</summary>
-        <ul>{findings.map((f) => <li key={f.id}>{L(f.de, f.en)}</li>)}</ul>
+      <TemplatePicker cv={cv} onChange={(template) => set({ template })} />
+      <details className="checks no-print">
+        <summary>{findings.length === 0 ? L("Keine offenen Hinweise", "No open suggestions") : findings.length === 1 ? L("1 Hinweis zum Lebenslauf", "1 suggestion for your CV") : L(`${findings.length} Hinweise zum Lebenslauf`, `${findings.length} suggestions for your CV`)}</summary>
+        <ul>
+          {findings.map((f) => (
+            <li key={f.id}>
+              {f.quote && <><q>{f.quote}</q> </>}
+              {L(f.de, f.en)}{" "}
+              {f.field && <button className="link" onClick={() => openField(f.field!)} aria-label={`${L("Zur Stelle", "Go there")}: ${f.quote ?? L(f.de, f.en)}`}>{L("Zur Stelle", "Go there")}</button>}
+            </li>
+          ))}
+        </ul>
+        {cv.dismissed.length > 0 && <button className="link" onClick={() => set({ dismissed: [] })}>{L("Ausgeblendete Hinweise wieder zeigen", "Show hidden suggestions again")}</button>}
       </details>
       <div className="split">
-        <Editor cv={cv} />
-        <Sheet cv={cv} />
+        <Editor cv={cv} findings={findings} />
+        <div className="preview" role="region" aria-label={L("Vorschau Lebenslauf", "CV preview")} tabIndex={0}>
+          {marks.size > 0 && <p className="legend no-print"><mark>{L("Markiert", "Marked")}</mark> {L("heisst: Dazu gibt es einen Hinweis. Im PDF fehlt die Markierung.", "means there is a suggestion. The PDF has no markings.")}</p>}
+          <Paper><Sheet cv={cv} marks={marks} /></Paper>
+        </div>
       </div>
     </Page>
   );

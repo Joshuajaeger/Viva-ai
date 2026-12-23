@@ -15,9 +15,12 @@ export function demoData(now = new Date()): Data {
     cv: {
       firstName: "Anna", lastName: "Muster", headline: "HR Business Partnerin", email: "anna.muster@example.ch",
       phone: "+41 00 000 00 00", city: "4051 Basel", nationality: "Schweiz",
-      profile: "HR-Fachfrau mit acht Jahren Erfahrung in Beratung und Personalentwicklung. Begleitet Führungsteams durch Reorganisationen und baut Lernangebote auf.",
+      profile: "HR-Fachfrau mit über zehn Jahren Erfahrung in Beratung und Personalentwicklung. Begleitet Führungsteams durch Reorganisationen und baut Lernangebote auf.",
+      competencies: "Beratung von Führungskräften\nBegleitung von Veränderungen\nLernkonzepte\nArbeitsrecht",
       skills: "Personalentwicklung, Arbeitsrecht, SAP SuccessFactors",
-      jobs: [{ id: "j1", title: "HR Beraterin", company: "Beispiel AG, Basel", from: "2019-03", to: "", bullets: "Berät 14 Führungskräfte mit 220 Mitarbeitenden\nSenkte die Fluktuation von 14 auf 9 Prozent\nBaute ein Einführungsprogramm für 40 Eintritte pro Jahr auf" }],
+      jobs: [
+        { id: "j1", title: "HR Beraterin", company: "Beispiel AG, Basel", from: "2019-03", to: "", bullets: "Berät 14 Führungskräfte mit 220 Mitarbeitenden\nSenkte die Fluktuation von 14 auf 9 Prozent\nBaute ein Einführungsprogramm für 40 Eintritte pro Jahr auf" },
+        { id: "j2", title: "Personalassistentin", company: "Muster Handel GmbH, Liestal", from: "2014-08", to: "2018-06", bullets: "Verantwortlich für die Lohnadministration\nFührte Bewerbungsgespräche mit Lernenden" }],
       education: [{ id: "e1", title: "CAS Personalentwicklung", school: "Fachhochschule", year: "2022" }],
       languages: [{ id: "l1", name: "Deutsch", level: "native" }, { id: "l2", name: "Englisch", level: "C1" }],
     },

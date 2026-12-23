@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { applicationSchema, cvSchema, dataSchema, emptyData } from "../schema";
 import { parseData } from "../store";
 import { formatDate, today } from "../i18n";
-import { checkCv, lines } from "./cv";
+import { checkCv, gaps, lines } from "./cv";
 import { currentStage, journey } from "./journey";
 import { dueDate, effortsIn, toCsv } from "./rav";
 import { annualSalary } from "./salary";
@@ -50,6 +50,22 @@ describe("CV checks", () => {
     const bullets = "a 1\nb 2\nc 3";
     expect(ids({ jobs: [{ id: "old", to: "2012-01", bullets }] })).toContain("bullets-old");
     expect(ids({ jobs: [{ id: "new", to: "", bullets }] })).not.toContain("bullets-new");
+  });
+  it("points at the exact sentence and leaves strong ones alone", () => {
+    const found = checkCv(cvSchema.parse({ jobs: [{ id: "j", bullets: "Verantwortlich für Löhne\nFührte Gespräche\nSenkte Kosten um 9 %" }] }), new Date("2026-12-22"));
+    const quoted = found.filter((f) => f.quote).map((f) => [f.field, f.quote]);
+    expect(quoted).toEqual([["cv-j-bullets", "Verantwortlich für Löhne"], ["cv-j-bullets", "Führte Gespräche"]]);
+  });
+  it("gives a changed sentence a new id, so ignoring one does not hide the next", () => {
+    const id = (b: string) => checkCv(cvSchema.parse({ jobs: [{ id: "j", bullets: b }] })).find((f) => f.quote)!.id;
+    expect(id("Zuständig für A")).not.toBe(id("Zuständig für B"));
+  });
+  it("finds gaps between roles but not under overlapping ones", () => {
+    const now = new Date("2026-12-22");
+    const jobs = (list: [string, string][]) => cvSchema.parse({ jobs: list.map(([from, to], i) => ({ id: String(i), from, to })) }).jobs;
+    expect(gaps(jobs([["2019-03", ""], ["2014-08", "2018-06"]]), now).map((g) => [g.before.id, g.months])).toEqual([["0", 8]]);
+    expect(gaps(jobs([["2014-08", "2020-01"], ["2015-01", "2016-01"], ["2020-02", ""]]), now)).toEqual([]);
+    expect(gaps(jobs([["", ""], ["2020", "x"]]), now)).toEqual([]);
   });
   it("strips list markers", () => expect(lines("- a\n• b\n\n c ")).toEqual(["a", "b", "c"]));
 });

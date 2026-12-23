@@ -59,9 +59,47 @@ export const templates: Record<TemplateId, Template> = {
 
 export const lines = (value: string) => value.split("\n").map((l) => l.replace(/^\s*[-•*]\s*/, "").trim()).filter(Boolean);
 
-export type Finding = { id: string; de: string; en: string };
+/** DOM id of the editor field a suggestion belongs to. */
+export const fieldId = (key: string, item?: string) => (item ? `cv-${item}-${key}` : `cv-${key}`);
 
-const filler = /\b(spearheaded|assisted with|responsible for|mithilfe|verantwortlich für|zuständig für)\b/i;
+export type Finding = {
+  id: string;
+  /** Editor field to open, if there is one. */
+  field?: string;
+  /** The exact bullet the suggestion is about. */
+  quote?: string;
+  de: string;
+  en: string;
+};
+
+const filler = /\b(spearheaded|assisted with|responsible for|helped with|mithilfe|verantwortlich für|zuständig für)\b/i;
+const basicSchool = /\b(primarschule|volksschule|hauptschule|sekundarschule|realschule|primary school|middle school|high school)\b/i;
+const longBullet = 180;
+const gapMonths = 6;
+
+const monthIndex = (iso: string) => {
+  const m = /^(\d{4})-(\d{2})/.exec(iso);
+  return m ? Number(m[1]) * 12 + Number(m[2]) - 1 : null;
+};
+
+/** Roles that began at least six full months after every earlier role had ended. */
+export function gaps(jobs: Job[], now: Date): { before: Job; months: number }[] {
+  const dated = jobs
+    .flatMap((job) => {
+      const from = monthIndex(job.from);
+      const to = job.to ? monthIndex(job.to) : now.getFullYear() * 12 + now.getMonth();
+      return from === null || to === null ? [] : [{ job, from, to }];
+    })
+    .sort((a, b) => a.from - b.from);
+  const out: { before: Job; months: number }[] = [];
+  let end = dated[0]?.to ?? 0;
+  for (const { job, from, to } of dated) {
+    const months = from - end - 1;
+    if (months >= gapMonths) out.push({ before: job, months });
+    end = Math.max(end, to);
+  }
+  return out;
+}
 
 const isOld = (job: Job, now: Date) => {
   const year = Number(job.to.slice(0, 4));
@@ -72,26 +110,47 @@ const isOld = (job: Job, now: Date) => {
 export function checkCv(cv: Cv, now = new Date()): Finding[] {
   const t = templates[cv.template];
   const out: Finding[] = [];
-  const add = (id: string, de: string, en: string) => out.push({ id, de, en });
+  const add = (id: string, field: string | undefined, de: string, en: string, quote?: string) =>
+    out.push({ id: quote ? `${id}:${quote.slice(0, 120)}` : id, field, quote, de, en });
 
-  if (!cv.headline.trim()) add("headline", "Setzen Sie Ihre Zielfunktion als Titel unter den Namen.", "Put your target role as a headline under your name.");
-  if (!cv.profile.trim()) add("profile", "Ergänzen Sie ein Kurzprofil mit drei bis vier Zeilen.", "Add a profile of three to four lines.");
-  else if (cv.profile.length > 450) add("profile-long", "Das Kurzprofil ist lang. Kürzen Sie auf etwa vier Zeilen.", "The profile is long. Cut it to about four lines.");
-  if (!cv.email.trim() || !cv.phone.trim() || !cv.city.trim()) add("contact", "E-Mail, Telefon und Wohnort gehören in den Kopf.", "Email, phone and town belong in the header.");
-  if (t.swissFields && !cv.permit.trim() && !/schweiz|swiss|^ch$/i.test(cv.nationality)) add("permit", "Nennen Sie Nationalität oder Arbeitsbewilligung.", "State your nationality or work permit.");
-  if (t.swissFields && cv.languages.length === 0) add("languages", "Führen Sie Sprachen mit Niveau (A1 bis C2) auf.", "List languages with their level (A1 to C2).");
-  if (!t.photo && (cv.nationality.trim() || cv.photo)) add("intl", "Diese Vorlage lässt Foto und Nationalität weg.", "This template leaves out your photo and nationality.");
+  if (!cv.headline.trim()) add("headline", fieldId("headline"), "Setzen Sie Ihre Zielfunktion als Titel unter den Namen.", "Put your target role as a headline under your name.");
+  const missing = (["email", "phone", "city"] as const).find((k) => !cv[k].trim());
+  if (missing) add("contact", fieldId(missing), "E-Mail, Telefon und Wohnort gehören in den Kopf.", "Email, phone and town belong in the header.");
+  if (t.swissFields && !cv.permit.trim() && !/schweiz|swiss|^ch$/i.test(cv.nationality)) add("permit", fieldId("permit"), "Nennen Sie Nationalität oder Arbeitsbewilligung.", "State your nationality or work permit.");
+  if (!t.photo && (cv.nationality.trim() || cv.photo)) add("intl", undefined, "Diese Vorlage lässt Foto und Nationalität weg.", "This template leaves out your photo and nationality.");
+  if (!cv.profile.trim()) add("profile", fieldId("profile"), "Ergänzen Sie ein Kurzprofil mit drei bis vier Zeilen.", "Add a profile of three to four lines.");
+  else if (cv.profile.length > 450) add("profile-long", fieldId("profile"), "Das Kurzprofil ist lang. Kürzen Sie auf etwa vier Zeilen.", "The profile is long. Cut it to about four lines.");
 
-  const bullets = cv.jobs.flatMap((j) => lines(j.bullets));
-  cv.jobs.forEach((job) => {
+  const all = cv.jobs.flatMap((j) => lines(j.bullets));
+  const stops = all.filter((b) => b.endsWith(".")).length;
+  const mixedStops = stops > 0 && stops < all.length;
+  const breaks = gaps(cv.jobs, now);
+
+  for (const job of cv.jobs) {
+    const field = fieldId("bullets", job.id);
+    const bullets = lines(job.bullets);
     const max = isOld(job, now) ? t.maxBullets.older : t.maxBullets.recent;
-    const n = lines(job.bullets).length;
-    if (n > max) add(`bullets-${job.id}`, `«${job.title || job.company}»: ${n} Punkte, empfohlen sind höchstens ${max}.`, `"${job.title || job.company}": ${n} bullets, aim for at most ${max}.`);
-  });
-  const unquantified = bullets.filter((b) => !/\d/.test(b)).length;
-  if (bullets.length > 0 && unquantified / bullets.length > 0.6) add("quantify", "Die meisten Punkte nennen keine Zahl. Belegen Sie Ergebnisse, wo Sie es können.", "Most bullets have no figure. Show results with numbers where you can.");
-  if (bullets.some((b) => filler.test(b))) add("filler", "Ersetzen Sie Floskeln wie «verantwortlich für» durch das, was Sie erreicht haben.", 'Replace filler such as "responsible for" with what you achieved.');
-  const stops = bullets.filter((b) => b.endsWith(".")).length;
-  if (stops > 0 && stops < bullets.length) add("punctuation", "Punkte am Zeilenende uneinheitlich: überall setzen oder überall weglassen.", "Full stops are inconsistent: use them on every bullet or none.");
+    const gap = breaks.find((g) => g.before === job);
+    if (gap) add(`gap-${job.id}`, fieldId("from", job.id), `Vor dieser Stelle liegen ${gap.months} Monate ohne Eintrag. Benennen Sie die Zeit, zum Beispiel als Weiterbildung oder Familienzeit.`, `There are ${gap.months} months without an entry before this role. Name that time, for example as training or family care.`);
+    if (bullets.length > max) add(`bullets-${job.id}`, field, `${bullets.length} Punkte, empfohlen sind höchstens ${max}. Behalten Sie die stärksten.`, `${bullets.length} bullets, aim for at most ${max}. Keep the strongest.`);
+
+    for (const b of new Set(bullets)) {
+      const phrase = filler.exec(b)?.[0];
+      if (phrase) add(`filler-${job.id}`, field, `«${phrase}» beschreibt eine Aufgabe. Schreiben Sie, was Sie getan und erreicht haben.`, `"${phrase}" describes a duty. Write what you did and achieved.`, b);
+      if (b.length > longBullet) add(`long-${job.id}`, field, "Dieser Punkt ist lang. Kürzen Sie ihn auf höchstens zwei Zeilen.", "This bullet is long. Cut it to two lines at most.", b);
+    }
+    // One example per role is enough to act on, and duties are already flagged above.
+    const plain = bullets.filter((b) => !/\d/.test(b));
+    const example = plain.find((b) => !filler.test(b));
+    if (example && plain.length / bullets.length > 0.6) add(`quantify-${job.id}`, field, "Belegen Sie das, wo Sie es können: Wie viele, wie oft, mit welchem Ergebnis?", "Back this up where you can: how many, how often, with what result?", example);
+    if (mixedStops) {
+      const b = bullets.find((x) => x.endsWith("."));
+      if (b) add(`punctuation-${job.id}`, field, "Punkt am Zeilenende uneinheitlich: überall weglassen wirkt ruhiger.", "Full stops are inconsistent: leaving them all out looks calmer.", b);
+    }
+  }
+
+  const school = cv.education.length > 1 ? cv.education.find((e) => basicSchool.test(`${e.title} ${e.school}`)) : undefined;
+  if (school) add(`school-${school.id}`, fieldId("title", school.id), "Die obligatorische Schule können Sie weglassen, sobald ein höherer Abschluss dasteht.", "You can leave out compulsory school once a higher qualification is listed.");
+  if (t.swissFields && cv.languages.length === 0) add("languages", fieldId("add-language"), "Führen Sie Sprachen mit Niveau (A1 bis C2) auf.", "List languages with their level (A1 to C2).");
   return out;
 }
